@@ -1,0 +1,499 @@
+import { useEffect, useState } from "react";
+import "./styles.css";
+
+type SubjectName =
+  | "اللغة العربية"
+  | "الرياضيات"
+  | "الإيقاظ العلمي"
+  | "اللغة الفرنسية"
+  | "اللغة الإنجليزية";
+
+type FileItem = {
+  id: number;
+  name: string;
+  size: number;
+  url: string;
+};
+
+type FolderItem = {
+  id: number;
+  name: string;
+};
+
+type SubjectData = {
+  folders: FolderItem[];
+  files: FileItem[];
+};
+
+type DataType = Record<SubjectName, SubjectData>;
+
+type Level = {
+  id: number;
+  name: string;
+  icon: string;
+};
+
+const subjects: SubjectName[] = [
+  "اللغة العربية",
+  "الرياضيات",
+  "الإيقاظ العلمي",
+  "اللغة الفرنسية",
+  "اللغة الإنجليزية",
+];
+
+const levels: Level[] = [
+  { id: 1, name: "السنة الأولى", icon: "⭐" },
+  { id: 2, name: "السنة الثانية", icon: "🌟" },
+  { id: 3, name: "السنة الثالثة", icon: "✨" },
+  { id: 4, name: "السنة الرابعة", icon: "🎓" },
+  { id: 5, name: "السنة الخامسة", icon: "📘" },
+  { id: 6, name: "السنة السادسة", icon: "🏆" },
+];
+
+const createInitialData = (): DataType => ({
+  "اللغة العربية": { folders: [], files: [] },
+  "الرياضيات": { folders: [], files: [] },
+  "الإيقاظ العلمي": { folders: [], files: [] },
+  "اللغة الفرنسية": { folders: [], files: [] },
+  "اللغة الإنجليزية": { folders: [], files: [] },
+});
+
+export default function App() {
+  const [role, setRole] = useState<"student" | "teacher">("student");
+  const [selectedLevel, setSelectedLevel] = useState<Level | null>(null);
+  const [search, setSearch] = useState("");
+
+  const [data, setData] = useState<DataType>(() => {
+    const saved = localStorage.getItem("school-platform-data");
+    return saved ? JSON.parse(saved) : createInitialData();
+  });
+
+  useEffect(() => {
+    localStorage.setItem("school-platform-data", JSON.stringify(data));
+  }, [data]);
+
+  const openTeacher = () => {
+    const password = prompt("🔐 أدخل كلمة مرور الأستاذ");
+    if (password === "1234") {
+      setRole("teacher");
+    } else if (password !== null) {
+      alert("❌ كلمة المرور غير صحيحة");
+    }
+  };
+
+  const filteredSubjects = subjects.filter((s) => s.includes(search));
+
+  return (
+    <div dir="rtl" style={styles.app}>
+      <header style={styles.header}>
+        <div>
+          <h1 style={{ margin: 0 }}>📚 منصة نجم الدين همادي</h1>
+          <p style={{ margin: "8px 0 0", opacity: 0.9 }}>
+            منصة تعليمية رقمية حديثة
+          </p>
+        </div>
+
+        <div style={{ display: "flex", gap: 10 }}>
+          <button style={styles.studentBtn} onClick={() => setRole("student")}>
+            🎓 التلميذ
+          </button>
+          <button style={styles.teacherBtn} onClick={openTeacher}>
+            👨‍🏫 الأستاذ
+          </button>
+        </div>
+      </header>
+
+      {role === "student" ? (
+        <div style={styles.layout}>
+          <aside style={styles.sidebar}>
+            <h3>🎓 السنوات الدراسية</h3>
+            {levels.map((level) => (
+              <div
+                key={level.id}
+                onClick={() => setSelectedLevel(level)}
+                style={{
+                  ...styles.sidebarItem,
+                  background:
+                    selectedLevel?.id === level.id ? "#2563eb" : "#f8fafc",
+                  color: selectedLevel?.id === level.id ? "white" : "#111827",
+                }}
+              >
+                {level.icon} {level.name}
+              </div>
+            ))}
+          </aside>
+
+          <main style={styles.content}>
+            {!selectedLevel ? (
+              <div style={styles.empty}>👈 اختر سنة دراسية</div>
+            ) : (
+              <>
+                <div style={styles.topBar}>
+                  <h2>📘 مواد {selectedLevel.name}</h2>
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="🔍 بحث عن مادة..."
+                    style={styles.input}
+                  />
+                </div>
+
+                <div style={styles.grid}>
+                  {filteredSubjects.map((subject) => (
+                    <SubjectCard
+                      key={subject}
+                      subject={subject}
+                      data={data}
+                      setData={setData}
+                      teacherMode={false}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </main>
+        </div>
+      ) : (
+        <main style={{ padding: 20 }}>
+          <div style={styles.teacherCard}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 20,
+              }}
+            >
+              <h2 style={{ margin: 0 }}>👨‍🏫 لوحة الأستاذ</h2>
+              <button style={styles.studentBtn} onClick={() => setRole("student")}>
+                العودة للتلميذ
+              </button>
+            </div>
+
+            <p>يمكنك إضافة المجلدات والملفات مباشرة لكل مادة:</p>
+
+            <div style={styles.grid}>
+              {subjects.map((subject) => (
+                <SubjectCard
+                  key={subject}
+                  subject={subject}
+                  data={data}
+                  setData={setData}
+                  teacherMode={true}
+                />
+              ))}
+            </div>
+          </div>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function SubjectCard({
+  subject,
+  data,
+  setData,
+  teacherMode,
+}: {
+  subject: SubjectName;
+  data: DataType;
+  setData: React.Dispatch<React.SetStateAction<DataType>>;
+  teacherMode: boolean;
+}) {
+  const subjectData = data[subject];
+
+  const updateSubject = (next: SubjectData) => {
+    setData((prev) => ({
+      ...prev,
+      [subject]: next,
+    }));
+  };
+
+  const addFolder = () => {
+    const name = prompt("📁 اسم المجلد");
+    if (!name) return;
+
+    updateSubject({
+      ...subjectData,
+      folders: [...subjectData.folders, { id: Date.now(), name }],
+    });
+  };
+
+  const deleteFolder = (id: number) => {
+    updateSubject({
+      ...subjectData,
+      folders: subjectData.folders.filter((f) => f.id !== id),
+    });
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    const newFiles: FileItem[] = Array.from(files).map((file) => ({
+      id: Date.now() + Math.random(),
+      name: file.name,
+      size: file.size,
+      url: URL.createObjectURL(file),
+    }));
+
+    updateSubject({
+      ...subjectData,
+      files: [...subjectData.files, ...newFiles],
+    });
+
+    e.target.value = "";
+  };
+
+  const deleteFile = (id: number) => {
+    const file = subjectData.files.find((f) => f.id === id);
+    if (file) URL.revokeObjectURL(file.url);
+
+    updateSubject({
+      ...subjectData,
+      files: subjectData.files.filter((f) => f.id !== id),
+    });
+  };
+
+  return (
+    <div style={styles.card}>
+      <div style={styles.cardHeader}>
+        <h3 style={{ margin: 0 }}>📖 {subject}</h3>
+        <span style={styles.badge}>📄 {subjectData.files.length}</span>
+      </div>
+
+      {teacherMode && (
+        <div style={styles.actions}>
+          <button style={styles.folderBtn} onClick={addFolder}>
+            📁 مجلد
+          </button>
+
+          <label style={styles.fileBtn}>
+            📄 ملفات
+            <input type="file" multiple hidden onChange={handleFileUpload} />
+          </label>
+        </div>
+      )}
+
+      {subjectData.folders.map((folder) => (
+        <div key={folder.id} style={styles.folderItem}>
+          <span>📁 {folder.name}</span>
+          {teacherMode && (
+            <button style={styles.deleteBtn} onClick={() => deleteFolder(folder.id)}>
+              ✖
+            </button>
+          )}
+        </div>
+      ))}
+
+      {subjectData.files.map((file) => (
+        <div key={file.id} style={styles.fileCard}>
+          <div>
+            <div style={{ fontWeight: "bold" }}>📄 {file.name}</div>
+            <small style={{ color: "#6b7280" }}>
+              {(file.size / 1024).toFixed(1)} KB
+            </small>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <a href={file.url} target="_blank" rel="noreferrer" style={styles.viewBtn}>
+              👁️ عرض
+            </a>
+            <a href={file.url} download={file.name} style={styles.downloadBtn}>
+              ⬇️ تحميل
+            </a>
+            {teacherMode && (
+              <button style={styles.deleteBtn} onClick={() => deleteFile(file.id)}>
+                🗑️ حذف
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  app: {
+    minHeight: "100vh",
+    background: "#f3f4f6",
+    fontFamily: "Tahoma, Arial, sans-serif",
+  },
+  header: {
+    background: "linear-gradient(135deg,#2563eb,#1e3a8a)",
+    color: "white",
+    padding: 20,
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 20,
+  },
+  layout: {
+    display: "flex",
+    minHeight: "calc(100vh - 100px)",
+    flexWrap: "wrap",
+  },
+  sidebar: {
+    width: 260,
+    background: "white",
+    padding: 20,
+    borderLeft: "1px solid #e5e7eb",
+    flexShrink: 0,
+  },
+  sidebarItem: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 10,
+    cursor: "pointer",
+    fontWeight: "bold",
+  },
+  content: {
+    flex: 1,
+    padding: 20,
+    minWidth: 300,
+  },
+  empty: {
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: "60vh",
+    fontSize: 28,
+    color: "#6b7280",
+  },
+  topBar: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 15,
+  },
+  input: {
+    padding: 12,
+    borderRadius: 10,
+    border: "1px solid #d1d5db",
+    minWidth: 250,
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))",
+    gap: 20,
+    marginTop: 20,
+  },
+  card: {
+    background: "white",
+    borderRadius: 20,
+    padding: 20,
+    boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+  },
+  cardHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  badge: {
+    background: "#dbeafe",
+    color: "#1d4ed8",
+    padding: "6px 10px",
+    borderRadius: 10,
+    fontWeight: "bold",
+  },
+  actions: {
+    display: "flex",
+    gap: 10,
+    marginBottom: 16,
+    flexWrap: "wrap",
+  },
+  folderBtn: {
+    background: "#f59e0b",
+    color: "white",
+    border: "none",
+    padding: "10px 14px",
+    borderRadius: 10,
+    cursor: "pointer",
+  },
+  fileBtn: {
+    background: "#2563eb",
+    color: "white",
+    padding: "10px 14px",
+    borderRadius: 10,
+    cursor: "pointer",
+    display: "inline-block",
+  },
+  folderItem: {
+    background: "#fff7ed",
+    padding: 12,
+    borderRadius: 12,
+    marginTop: 10,
+    border: "1px solid #fed7aa",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    fontWeight: "bold",
+  },
+  fileCard: {
+    background: "#fafafa",
+    padding: 14,
+    borderRadius: 14,
+    marginTop: 12,
+    border: "1px solid #e5e7eb",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+  },
+  downloadBtn: {
+    background: "#2563eb",
+    color: "white",
+    padding: "8px 12px",
+    borderRadius: 8,
+    textDecoration: "none",
+    fontSize: 14,
+  },
+  viewBtn: {
+    background: "#10b981",
+    color: "white",
+    padding: "8px 12px",
+    borderRadius: 8,
+    textDecoration: "none",
+    fontSize: 14,
+  },
+  deleteBtn: {
+    background: "#dc2626",
+    color: "white",
+    border: "none",
+    padding: "8px 12px",
+    borderRadius: 8,
+    cursor: "pointer",
+  },
+  studentBtn: {
+    background: "white",
+    color: "#2563eb",
+    border: "none",
+    padding: "10px 18px",
+    borderRadius: 10,
+    fontWeight: "bold",
+    cursor: "pointer",
+  },
+  teacherBtn: {
+    background: "#16a34a",
+    color: "white",
+    border: "none",
+    padding: "10px 18px",
+    borderRadius: 10,
+    fontWeight: "bold",
+    cursor: "pointer",
+  },
+  teacherCard: {
+    background: "white",
+    borderRadius: 20,
+    padding: 20,
+    maxWidth: 1200,
+    margin: "0 auto",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+  },
+};
